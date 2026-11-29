@@ -1,0 +1,58 @@
+name: Kittengrid Preview
+on:
+  pull_request:
+    types:
+    - opened
+    - synchronize
+    - reopened
+    - ready_for_review
+  workflow_dispatch:
+    inputs:
+      pull_request_number:
+        description: PR number to deploy (trusted PRs only)
+        required: true
+        type: string
+jobs:
+  kittengrid:
+    if: ${{ github.event_name == 'workflow_dispatch' || (!github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      contents: read
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/pull/{0}/head', inputs.pull_request_number) || github.event.pull_request.head.sha }}
+        persist-credentials: false
+    - name: Set up Go
+      uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+      with:
+        go-version-file: .go-version
+        cache: false
+    - name: Set up Node.js
+      uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+      with:
+        node-version-file: .node-version
+    - name: Set up pnpm
+      uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271
+      with:
+        package_json_file: ./ui/package.json
+        run_install: false
+    - name: Install UI dependencies and build Ember assets
+      working-directory: ./ui
+      run: |-
+        pnpm install --frozen-lockfile
+        pnpm rebuild node-sass
+        pnpm run build
+    - name: Build Vault with the embedded UI
+      env:
+        GOWORK: off
+        SKIP_GEN: '1'
+      run: make dev-ui
+    - name: Preview Application
+      uses: kittengrid/actions/preview@main
+      with:
+        api-key: ${{ secrets.KITTENGRID_MAGEC_API_KEY }}
+      env:
+        KITTENGRID_API_URL: https://app.magec.kittengrid.com

@@ -1,0 +1,13 @@
+services:
+  - name: vault
+    cmd: ./bin/vault
+    args: ["server", "-dev", "-dev-listen-address=127.0.0.1:8200", "-dev-no-store-token"]
+    host: 127.0.0.1
+    port: 8200
+    env:
+      VAULT_UI: "true"
+    health_check:
+      path: /v1/sys/health
+      interval: 10
+      timeout: 3
+      retries: 6
